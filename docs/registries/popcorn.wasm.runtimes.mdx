@@ -1,0 +1,78 @@
+---
+title: Wasm guest runtimes
+segment: popcorn.wasm.runtimes
+nav_order: 100
+excerpt: The guest runtimes (javy, python-wasi) the wasmtime sandbox runner can execute, one per Manifest.runtime id.
+---
+
+# Wasm guest runtimes
+
+`popcorn.wasm.runtimes` holds the **guest runtimes** the wasmtime sandbox can run. When
+`WasmtimeRunner` is asked to run a popcorn `Manifest`, it looks up the manifest's `runtime` id here,
+and the matching `WasmRuntime` decides which `.wasm` module executes, with which arguments and
+preopened directories, and how a source bundle is compiled and cached. The runner itself only
+assembles and launches the `wasmtime run` command.
+
+{/* registry-facts:start — generated from the #[IsRegistry] declaration by `splicewire:beam:docs:registries:scaffold`. Rerun the command; do not edit between these markers. */}
+
+- **Root:** `popcorn.wasm.runtimes`
+- **Entries:** `Rushing\Popcorn\Wasm\Contracts\WasmRuntime`
+- **Duplicate keys:** Supersede — a later registration under a taken key replaces the earlier entry, in its place
+- **Population:** Optional — an empty registry is normal
+- **Order:** `100` (display order, ascending)
+- **Declared by:** `Rushing\Popcorn\Wasm\WasmtimeRunner`
+
+{/* registry-facts:end */}
+
+## What ships
+
+Two runtimes, chosen to be structurally different:
+
+- **`javy`** (`JavyRuntime`) runs JavaScript compiled to wasm by Javy. It's a compiled-artifact
+  runtime: a `build: source` bundle is compiled once and cached by bundle hash. Javy is pure
+  synchronous compute, with no event loop, filesystem or network.
+- **`python-wasi`** (`CPythonWasiRuntime`) runs a pure-Python script inside a CPython interpreter
+  built for WASI.
+
+Both are built from `config('popcorn-wasm')` (binary paths, the Python module) the first time the
+registry is read, not when it's constructed, so configuration you set late in boot still applies.
+
+These ids are separate from the ones the bubblewrap runner answers to (`node`, `python`). Javy isn't
+Node, so choosing a runtime id also chooses the sandbox it runs in.
+
+## Adding a runtime
+
+Implement `WasmRuntime` and register it. It keys itself by `runtimeId()`:
+
+```php
+use Rushing\Popcorn\Wasm\WasmtimeRunner;
+
+$this->app->make(WasmtimeRunner::class)->register(new QuickJsRuntime);
+```
+
+The contract asks a runtime for its id, whether it can honor a network grant (`supportsNet()`), the
+engine version a prebuilt module is pinned to, a `probe()` that reports whether it can run on this
+machine, and a `plan()` for one manifest.
+
+## Lookups and misses
+
+`runtimeFor($id)` strips a version suffix before looking up, so a manifest asking for `javy@3`
+finds `javy`. A manifest naming a runtime nobody registered doesn't throw: the run returns a
+substrate-unavailable `Result`, the same as when `wasmtime` isn't installed. A network grant on a
+runtime whose `supportsNet()` is false is refused as a denied grant rather than silently ignored.
+
+`runtimeIds()` lists what's registered.
+
+## Duplicates
+
+The policy is **supersede**: registering a runtime under a taken id replaces it, including either
+shipped runtime.
+
+## Going deeper
+
+The source is
+[`WasmtimeRunner`](https://github.com/stephenr85/laravel-popcorn-wasm/blob/main/src/WasmtimeRunner.php);
+the contract is
+[`WasmRuntime`](https://github.com/stephenr85/laravel-popcorn-wasm/blob/main/src/Contracts/WasmRuntime.php).
+The [laravel-popcorn-wasm README](https://github.com/stephenr85/laravel-popcorn-wasm#readme) covers
+the build model and how a grant maps onto wasmtime flags.
