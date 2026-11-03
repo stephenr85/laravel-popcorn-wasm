@@ -69,3 +69,11 @@ class as bubble's launcher; an in-process warm-`Engine` FFI hot-path is the docu
 composer require rushing/laravel-popcorn-wasm
 php artisan vendor:publish --tag=popcorn-wasm-config
 ```
+
+## Registries
+
+This package declares one registry:
+
+- [`popcorn.wasm.runtimes`](docs/registries/popcorn.wasm.runtimes.mdx): the guest runtimes
+  `WasmtimeRunner` can execute, one per `Manifest.runtime` id. `JavyRuntime` and
+  `CPythonWasiRuntime` ship here.
