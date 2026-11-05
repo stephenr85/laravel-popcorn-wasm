@@ -3,10 +3,16 @@
 namespace Rushing\Popcorn\Wasm;
 
 use Illuminate\Support\ServiceProvider;
+use Rushing\Popcorn\Registries\Registrant;
 
 class WasmServiceProvider extends ServiceProvider
 {
     public function register(): void
+    {
+        Registrant::scoped('rushing/laravel-popcorn-wasm', $this->registerScoped(...));
+    }
+
+    private function registerScoped(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/popcorn-wasm.php', 'popcorn-wasm');
 
@@ -17,6 +23,11 @@ class WasmServiceProvider extends ServiceProvider
     }
 
     public function boot(): void
+    {
+        Registrant::scoped('rushing/laravel-popcorn-wasm', $this->bootScoped(...));
+    }
+
+    private function bootScoped(): void
     {
 
         if ($this->app->runningInConsole()) {
